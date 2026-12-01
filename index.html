@@ -1,0 +1,1393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YuSoft Browser - Googal CAPTCHA Verification</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background-color: #1e293b;
+    }
+
+    /* Shake animation for failed CAPTCHA */
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(6px); }
+    }
+    .animate-shake {
+      animation: shake 0.38s cubic-bezier(.36,.07,.19,.97) both;
+    }
+
+    /* Spinner animation */
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .animate-spin-fast {
+      animation: spin 0.75s linear infinite;
+    }
+
+    /* Equalizer bar pulse */
+    @keyframes eqPulse {
+      0%, 100% { transform: scaleY(0.25); }
+      50% { transform: scaleY(1); }
+    }
+    .eq-active {
+      animation: eqPulse 0.35s ease-in-out infinite;
+    }
+
+    /* Thought bubble float */
+    @keyframes floatBubble {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-4px); }
+    }
+    .thought-bubble {
+      animation: floatBubble 2.2s ease-in-out infinite;
+    }
+
+    /* Custom subtle scrollbar for viewport */
+    .browser-viewport::-webkit-scrollbar {
+      width: 8px;
+    }
+    .browser-viewport::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    .browser-viewport::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="h-screen w-screen flex flex-col bg-slate-900 text-slate-800">
+
+  <!-- Toast Notification (for cheeky browser buttons) -->
+  <div id="browser-toast" class="fixed top-14 right-6 z-50 bg-slate-800 text-white text-xs font-medium px-4 py-2.5 rounded-lg shadow-xl border border-slate-700 opacity-0 pointer-events-none transition-opacity duration-200">
+    One tab is already too much for your RAM.
+  </div>
+
+  <!-- MAIN BROWSER WINDOW FRAME (Chrome-inspired YuSoft Browser) -->
+  <div id="browser-window" class="flex-1 flex flex-col bg-white overflow-hidden transition-all duration-300">
+    
+    <!-- Top Tab Strip -->
+    <div class="bg-[#dee1e6] pt-2 px-2 flex items-end justify-between select-none">
+      <div class="flex items-end space-x-1 overflow-hidden">
+        <!-- Brand Badge -->
+        <div class="flex items-center space-x-1.5 px-2.5 py-1.5 mb-0.5 text-xs font-bold text-slate-700 tracking-tight">
+          <svg class="w-4 h-4 text-blue-600" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/>
+          </svg>
+          <span class="hidden sm:inline">YuSoft Browser</span>
+        </div>
+
+        <!-- Active Chrome-style Tab -->
+        <div class="bg-white rounded-t-lg px-3 py-1.5 flex items-center space-x-2 min-w-[180px] sm:min-w-[230px] max-w-[260px] shadow-sm relative">
+          <!-- Googal G Favicon -->
+          <div class="w-4 h-4 rounded-full bg-blue-500 text-white font-bold text-[10px] flex items-center justify-center shrink-0">
+            G
+          </div>
+          <span id="tab-title" class="text-xs text-slate-700 font-medium truncate flex-1">googal.com - YuSoft Browser</span>
+          <button onclick="showToast('Closing this tab would free you. Denied.')" class="w-4 h-4 rounded-full hover:bg-slate-200 flex items-center justify-center text-slate-500 text-xs">
+            ×
+          </button>
+        </div>
+
+        <!-- '+' New Tab Button -->
+        <button onclick="showToast('One tab is already too much for your RAM.')" title="New Tab" class="w-7 h-7 mb-0.5 rounded-full hover:bg-slate-300/80 flex items-center justify-center text-slate-600 font-medium text-base transition">
+          +
+        </button>
+      </div>
+
+      <!-- Window Controls (-, □, X) -->
+      <div class="flex items-center space-x-1 pb-1.5 pr-1">
+        <button onclick="showToast('Minimize disabled by Googal Security.')" class="w-7 h-6 rounded hover:bg-slate-300 flex items-center justify-center text-slate-600 text-xs font-bold" title="Minimize">
+          &#8211;
+        </button>
+        <button onclick="showToast('Already maximally stressed.')" class="w-7 h-6 rounded hover:bg-slate-300 flex items-center justify-center text-slate-600 text-xs" title="Maximize">
+          &#9633;
+        </button>
+        <button onclick="showToast('You cannot escape via the X button.')" class="w-7 h-6 rounded hover:bg-red-500 hover:text-white flex items-center justify-center text-slate-600 text-xs font-bold transition" title="Close">
+          &#10005;
+        </button>
+      </div>
+    </div>
+
+    <!-- Navigation & Omnibox Toolbar -->
+    <div class="bg-white border-b border-slate-200 px-3 py-1.5 flex items-center space-x-2">
+      <div class="flex items-center space-x-1 text-slate-500">
+        <button onclick="showToast('Nowhere to go back to.')" class="p-1.5 rounded-full hover:bg-slate-100 transition" title="Back">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+        </button>
+        <button onclick="showToast('The future is locked behind CAPTCHAs.')" class="p-1.5 rounded-full hover:bg-slate-100 transition" title="Forward">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+        </button>
+        <button onclick="refreshCurrentPage()" class="p-1.5 rounded-full hover:bg-slate-100 transition" title="Reload">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+        </button>
+      </div>
+
+      <!-- Chrome-style Omnibox -->
+      <div class="flex-1 bg-[#f1f3f4] hover:bg-[#e8eaed] focus-within:bg-white focus-within:ring-2 focus-within:ring-blue-500 rounded-full px-3.5 py-1 flex items-center space-x-2 text-xs sm:text-sm transition">
+        <svg class="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="currentColor" viewBox="0 0 20 20">
+          <path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd"/>
+        </svg>
+        <span id="omnibox-url" class="text-slate-700 font-normal truncate select-text">https://www.googal.com</span>
+      </div>
+
+      <!-- Profile Avatar -->
+      <div class="w-6 h-6 rounded-full bg-indigo-600 text-white text-[11px] font-bold flex items-center justify-center shrink-0" title="YuSoft Guest">
+        Y
+      </div>
+    </div>
+
+    <!-- BROWSER CONTENT VIEWPORT -->
+    <div id="browser-viewport" class="browser-viewport flex-1 bg-white relative overflow-y-auto flex flex-col">
+
+      <!-- ========================================================= -->
+      <!-- VIEW 1: CAPTCHA SECURITY CHECK                            -->
+      <!-- ========================================================= -->
+      <div id="captcha-view" class="flex-1 flex flex-col items-center justify-center p-4">
+        
+        <!-- Subtle header -->
+        <div class="text-center mb-6">
+          <div class="inline-flex items-center space-x-1.5 text-slate-400 text-xs font-medium uppercase tracking-wider mb-1">
+            <svg class="w-3.5 h-3.5 text-blue-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+            <span>googal.com security check</span>
+          </div>
+          <h1 class="text-lg sm:text-xl font-semibold text-slate-800">Checking if the site connection is secure</h1>
+          <p class="text-xs text-slate-500 mt-1">googal.com needs to review the security of your connection before proceeding.</p>
+        </div>
+
+        <!-- Classic "I'm not a robot" Checkbox Widget -->
+        <div id="checkbox-widget" class="bg-[#f9f9f9] border border-[#d3d3d3] rounded-md shadow-sm px-4 py-3 w-full max-w-[304px] flex items-center justify-between">
+          <div class="flex items-center space-x-3">
+            <!-- Interactive Checkbox Box -->
+            <button id="robot-checkbox-btn" onclick="handleCheckboxClick()" class="w-7 h-7 bg-white border-2 border-[#c1c1c1] hover:border-[#b2b2b2] rounded-[3px] flex items-center justify-center focus:outline-none transition relative">
+              <div id="checkbox-spinner" class="hidden w-5 h-5 border-2 border-blue-600 border-t-transparent rounded-full animate-spin-fast"></div>
+              <svg id="checkbox-check" class="hidden w-5 h-5 text-emerald-600" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+              </svg>
+            </button>
+            <span class="text-sm font-medium text-slate-700">I'm not a robot</span>
+          </div>
+
+          <!-- CAPTCHA Icon & Micro-text -->
+          <div class="flex flex-col items-center text-center">
+            <svg class="w-8 h-8" viewBox="0 0 48 48">
+              <path fill="#1c3aa9" d="M24 6C15.5 6 8.4 11.9 6.5 19.8l5.8 1.5C13.6 15.9 18.3 12 24 12c3.3 0 6.3 1.3 8.5 3.5L28 20h14V6l-5.2 5.2C33.5 8 29 6 24 6z"/>
+              <path fill="#4285f4" d="M41.5 28.2l-5.8-1.5C34.4 32.1 29.7 36 24 36c-3.3 0-6.3-1.3-8.5-3.5L20 28H6v14l5.2-5.2C14.5 40 19 42 24 42c8.5 0 15.6-5.9 17.5-13.8z"/>
+              <path fill="#ababab" d="M24 18a6 6 0 100 12 6 6 0 000-12z"/>
+            </svg>
+            <span class="text-[9px] text-slate-500 font-semibold leading-tight mt-0.5">yuCAPTCHA</span>
+            <span class="text-[8px] text-slate-400 leading-tight">Privacy - Terms</span>
+          </div>
+        </div>
+
+        <!-- Suspicious Activity Alert Banner -->
+        <div id="checkbox-alert" class="hidden mt-3 text-xs font-medium text-red-600 bg-red-50 border border-red-200 rounded px-3 py-1.5">
+          Suspicious activity detected. Please complete verification.
+        </div>
+
+        <!-- ACTIVE CHALLENGE MODAL (Stages 2 to 6) -->
+        <div id="challenge-modal" class="hidden mt-4 bg-white border border-slate-300 rounded-lg shadow-2xl w-full max-w-[360px] overflow-hidden">
+          <!-- Blue CAPTCHA Header -->
+          <div class="bg-[#1a73e8] text-white px-4 py-3">
+            <div class="flex items-center justify-between">
+              <span id="challenge-subtitle" class="text-xs font-medium opacity-90">Verification Step 1 of 5</span>
+              <span id="fail-counter-badge" class="text-[11px] bg-blue-800/60 px-2 py-0.5 rounded">Fails: 0</span>
+            </div>
+            <h2 id="challenge-title" class="text-base sm:text-lg font-bold leading-snug mt-0.5">Select all squares with traffic lights</h2>
+            <p id="challenge-hint" class="text-xs text-blue-100 mt-0.5">Click verify once there are none left.</p>
+          </div>
+
+          <!-- Error Status Bar -->
+          <div id="challenge-error" class="hidden bg-red-50 border-b border-red-200 text-red-600 text-xs font-semibold px-4 py-2 text-center">
+            Verification failed. Try again.
+          </div>
+
+          <!-- Dynamic Challenge Body -->
+          <div id="challenge-body" class="p-3 bg-slate-50 flex flex-col items-center justify-center">
+            <!-- Populated dynamically by JS for Stages 2, 3, 4, 5, 6 -->
+          </div>
+
+          <!-- Modal Footer Controls -->
+          <div class="bg-white border-t border-slate-200 px-3 py-2.5 flex items-center justify-between">
+            <div class="flex items-center space-x-2 text-slate-500">
+              <button onclick="regenerateCurrentStage()" title="Get a new challenge" class="p-1.5 hover:bg-slate-100 rounded-full transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+              </button>
+              <button onclick="showToast('Audio verification will be mandatory soon anyway.')" title="Help" class="p-1.5 hover:bg-slate-100 rounded-full transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              </button>
+            </div>
+            <button id="verify-stage-btn" onclick="verifyCurrentStage()" class="bg-[#1a73e8] hover:bg-blue-700 active:bg-blue-800 text-white text-xs font-bold uppercase tracking-wider px-5 py-2.5 rounded shadow-sm transition">
+              Verify
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ========================================================= -->
+      <!-- VIEW 2: GOOGAL HOMEPAGE                                   -->
+      <!-- ========================================================= -->
+      <div id="googal-home-view" class="hidden flex-1 flex flex-col items-center justify-center p-4">
+        <!-- Colorful Googal Logo -->
+        <div class="text-5xl sm:text-7xl font-bold tracking-tight mb-7 select-none" style="font-family: 'Roboto', sans-serif;">
+          <span class="text-[#4285F4]">G</span><span class="text-[#EA4335]">o</span><span class="text-[#FBBC05]">o</span><span class="text-[#4285F4]">g</span><span class="text-[#34A853]">a</span><span class="text-[#EA4335]">l</span>
+        </div>
+
+        <!-- Search Input Box -->
+        <div class="w-full max-w-xl">
+          <div class="flex items-center border border-slate-300 hover:shadow-md focus-within:shadow-md rounded-full px-4 py-2.5 bg-white transition">
+            <svg class="w-5 h-5 text-slate-400 mr-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+            </svg>
+            <input id="googal-search-input" type="text" placeholder="Search Googal or type a URL" autocomplete="off"
+              class="w-full text-sm sm:text-base text-slate-800 focus:outline-none bg-transparent" />
+            <button onclick="autofillGoogalQuery()" title="Auto-type question" class="text-xs text-blue-600 hover:underline font-medium shrink-0 ml-2">
+              Auto-fill
+            </button>
+          </div>
+
+          <!-- Search Buttons -->
+          <div class="flex items-center justify-center space-x-3 mt-6">
+            <button onclick="executeGoogalSearch()" class="bg-[#f8f9fa] hover:border-slate-300 border border-transparent text-slate-700 text-sm px-4 py-2 rounded transition">
+              Googal Search
+            </button>
+            <button onclick="executeGoogalSearch()" class="bg-[#f8f9fa] hover:border-slate-300 border border-transparent text-slate-700 text-sm px-4 py-2 rounded transition">
+              I'm Feeling Lucky
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ========================================================= -->
+      <!-- VIEW 3: GOOGAL SEARCH RESULTS PAGE                        -->
+      <!-- ========================================================= -->
+      <div id="googal-results-view" class="hidden flex-1 flex flex-col bg-white pb-16">
+        <!-- Results Header Bar -->
+        <div class="border-b border-slate-200 px-4 sm:px-8 py-4 flex flex-col sm:flex-row sm:items-center gap-4">
+          <div class="text-2xl sm:text-3xl font-bold tracking-tight select-none shrink-0" style="font-family: 'Roboto', sans-serif;">
+            <span class="text-[#4285F4]">G</span><span class="text-[#EA4335]">o</span><span class="text-[#FBBC05]">o</span><span class="text-[#4285F4]">g</span><span class="text-[#34A853]">a</span><span class="text-[#EA4335]">l</span>
+          </div>
+          <div class="flex-1 max-w-xl flex items-center border border-slate-300 rounded-full px-4 py-2 shadow-sm bg-white">
+            <input id="googal-results-input" type="text" value="How do i go to Googal?" readonly class="w-full text-sm text-slate-800 focus:outline-none bg-transparent" />
+            <svg class="w-5 h-5 text-blue-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+            </svg>
+          </div>
+        </div>
+
+        <!-- Results Main Column -->
+        <div class="px-4 sm:px-8 md:pl-36 pt-5 max-w-3xl space-y-6">
+          <p class="text-xs text-slate-500">About 1 result (0.00042 seconds after 6 CAPTCHAs)</p>
+
+          <!-- AI Overview Card -->
+          <div class="bg-gradient-to-r from-blue-50 via-indigo-50 to-purple-50 border border-blue-200 rounded-2xl p-4 sm:p-5 shadow-sm">
+            <div class="flex items-center space-x-2 mb-2">
+              <svg class="w-5 h-5 text-blue-600" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2L12 2Z"/>
+              </svg>
+              <span class="text-xs font-bold uppercase tracking-wider text-blue-800">AI Overview</span>
+            </div>
+            <p class="text-base sm:text-lg font-medium text-slate-900">you are already on Googal?</p>
+          </div>
+
+          <!-- Fake Search Results about Googal -->
+          <div class="space-y-5 pt-1">
+            <div>
+              <div class="text-xs text-slate-600">https://www.googal.com</div>
+              <a href="javascript:void(0)" class="text-lg text-[#1a0dab] hover:underline font-medium">Googal - Welcome to Googal</a>
+              <p class="text-sm text-slate-600 mt-0.5">Search the world's information, including webpages, images, videos and more—assuming you can survive our 6-step existential humanity verification.</p>
+            </div>
+
+            <div>
+              <div class="text-xs text-slate-600">https://en.wikipeedia.org › wiki › Googal</div>
+              <a href="javascript:void(0)" class="text-lg text-[#1a0dab] hover:underline font-medium">Googal - Wikipeedia</a>
+              <p class="text-sm text-slate-600 mt-0.5">Googal is a parody search engine accessed exclusively through YuSoft Browser. Users frequently type "How do i go to Googal?" into Googal itself.</p>
+            </div>
+
+            <div>
+              <div class="text-xs text-slate-600">https://www.weddit.com › r › YuSoft › comments</div>
+              <a href="javascript:void(0)" class="text-lg text-[#1a0dab] hover:underline font-medium">Why is Googal asking me if I am a robot 6 times in a row? : r/YuSoft</a>
+              <p class="text-sm text-slate-600 mt-0.5">Top comment: Wait until you get to the popup X button. Do NOT move your mouse in a straight line or it resets everything.</p>
+            </div>
+
+            <div>
+              <div class="text-xs text-slate-600">https://support.googal.com › accounts › answer</div>
+              <a href="javascript:void(0)" class="text-lg text-[#1a0dab] hover:underline font-medium">How to go to Googal - Googal Help Center</a>
+              <p class="text-sm text-slate-600 mt-0.5">Step 1: Open YuSoft Browser. Step 2: Look at your address bar. You are literally already here.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ========================================================= -->
+      <!-- CONGRATULATIONS / ROBOT TRAP POPUP MODAL                  -->
+      <!-- ========================================================= -->
+      <div id="congrats-overlay" class="hidden fixed inset-0 bg-black/50 backdrop-blur-[1px] z-40 flex items-center justify-center p-4">
+        <div id="congrats-modal" class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-6 relative text-center">
+          <!-- Close 'X' Button (Tracked for straight-line mouse movement!) -->
+          <button id="congrats-close-btn" onclick="handleCongratsCloseClick()" title="Close"
+            class="absolute top-3.5 right-3.5 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 font-bold flex items-center justify-center transition">
+            &#10005;
+          </button>
+
+          <!-- Shield / Check Badge -->
+          <div id="congrats-badge" class="w-14 h-14 rounded-full bg-emerald-100 text-emerald-600 mx-auto flex items-center justify-center mb-4">
+            <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+            </svg>
+          </div>
+
+          <h2 id="congrats-title" class="text-xl sm:text-2xl font-bold text-slate-900">
+            Congratulations! You Proved You Are Not an Robot.
+          </h2>
+
+          <div id="congrats-rank-box" class="mt-4 bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+            <div class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Humanity Assessment Ranking</div>
+            <div id="humanity-rank-text" class="text-base sm:text-lg font-bold text-blue-600 mt-0.5">
+              Rank S: Certified Flesh &amp; Bone
+            </div>
+            <div id="humanity-stats-text" class="text-xs text-slate-500 mt-1">
+              Time: 0s • Failed Attempts: 0
+            </div>
+          </div>
+
+          <p id="congrats-subnote" class="text-xs text-slate-400 mt-4">
+            Click the <span class="font-bold text-slate-600">X</span> in the top-right corner to continue to Googal.
+          </p>
+        </div>
+      </div>
+
+      <!-- ========================================================= -->
+      <!-- USER THOUGHT BUBBLE ("let me get outta here.")            -->
+      <!-- ========================================================= -->
+      <div id="thought-bubble" class="hidden fixed bottom-14 left-6 sm:left-12 z-30 thought-bubble">
+        <div class="bg-slate-900 text-white text-sm sm:text-base font-medium px-4 py-2.5 rounded-2xl shadow-xl border border-slate-700 relative">
+          "let me get outta here."
+          <div class="w-3 h-3 bg-slate-900 border-r border-b border-slate-700 transform rotate-45 absolute -bottom-1.5 left-6"></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- NINDOWS TASKBAR & START MENU (Slides up at the end)       -->
+  <!-- ========================================================= -->
+  <div id="nindows-taskbar" class="fixed bottom-0 left-0 right-0 h-11 bg-[#1b2432]/95 backdrop-blur-md border-t border-slate-700 px-2 flex items-center justify-between z-40 transform translate-y-full transition-transform duration-500">
+    <div class="flex items-center space-x-2">
+      <!-- Nindows Start Button -->
+      <button id="nindows-start-btn" onclick="toggleNindowsMenu()" class="flex items-center space-x-2 bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white px-3 py-1.5 rounded text-xs font-bold shadow transition">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M3 3h8v8H3V3zm10 0h8v8h-8V3zM3 13h8v8H3v-8zm10 0h8v8h-8v-8z"/>
+        </svg>
+        <span>Nindows</span>
+      </button>
+
+      <!-- Active Taskbar App Tab -->
+      <div class="hidden sm:flex items-center space-x-2 bg-slate-800 border border-slate-700 text-slate-200 px-3 py-1 rounded text-xs">
+        <span class="w-2 h-2 rounded-full bg-blue-400"></span>
+        <span>YuSoft Browser</span>
+      </div>
+    </div>
+
+    <!-- System Tray -->
+    <div class="flex items-center space-x-3 text-[11px] text-slate-300 pr-2">
+      <span>ENG</span>
+      <span id="nindows-clock">12:00 PM</span>
+    </div>
+  </div>
+
+  <!-- Nindows Start Menu Popup -->
+  <div id="nindows-start-menu" class="hidden fixed bottom-12 left-2 w-64 bg-[#1e293b] border border-slate-700 rounded-xl shadow-2xl text-white overflow-hidden z-50">
+    <div class="p-3 bg-slate-800/90 border-b border-slate-700 flex items-center space-x-2.5">
+      <div class="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center font-bold text-sm">Y</div>
+      <div>
+        <div class="text-xs font-bold">Human User</div>
+        <div class="text-[10px] text-slate-400">Nindows 11 Pro (Not a Robot)</div>
+      </div>
+    </div>
+    <div class="p-2 space-y-1 text-xs">
+      <button onclick="showToast('No apps installed. Only YuSoft Browser.')" class="w-full text-left px-3 py-2 rounded hover:bg-slate-700/70 flex items-center space-x-2 text-slate-300">
+        <span>📁</span><span>My Documents (Empty)</span>
+      </button>
+      <button onclick="showToast('RAM usage: 99.9%')" class="w-full text-left px-3 py-2 rounded hover:bg-slate-700/70 flex items-center space-x-2 text-slate-300">
+        <span>⚙️</span><span>Nindows Settings</span>
+      </button>
+    </div>
+    <div class="p-2 bg-slate-900/80 border-t border-slate-700">
+      <button onclick="triggerShutDown()" class="w-full flex items-center justify-center space-x-2 bg-red-600 hover:bg-red-500 text-white font-bold text-xs py-2 rounded-lg shadow transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v9m6.364-6.364a9 9 0 11-12.728 0"/>
+        </svg>
+        <span>Shut Down</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- PURE BLACK SHUTDOWN OVERLAY WITH RETRY BUTTON             -->
+  <!-- ========================================================= -->
+  <div id="shutdown-screen" class="hidden fixed inset-0 bg-black z-50 flex flex-col items-center justify-center">
+    <button id="retry-btn" onclick="resetEntireGame()" class="opacity-0 pointer-events-none transition-opacity duration-700 bg-white hover:bg-slate-200 text-black font-bold text-sm sm:text-base px-8 py-3 rounded-full shadow-lg tracking-wide">
+      Retry?
+    </button>
+  </div>
+
+  <script>
+    // =========================================================================
+    // GAME STATE & GLOBAL VARIABLES
+    // =========================================================================
+    let currentStage = 1; // 1 = Checkbox, 2 = 3x3 Grid, 3 = Distorted Text, 4 = Jigsaw Slider, 5 = Rotation, 6 = Audio Beep
+    let totalFails = 0;
+    let startTime = Date.now();
+    let toastTimeout = null;
+
+    // Stage-specific states
+    let gridTarget = '';
+    let gridCells = []; // { hasTarget: bool, selected: bool }
+    let distortedCode = '';
+    let sliderTargetX = 180;
+    let sliderTargetY = 55;
+    let sliderCurrentX = 10;
+    let isDraggingSlider = false;
+    let rotationCurrentDeg = 0;
+    let rotationIconType = 'cat';
+    let sequenceNumbers = [];
+    let clickedSequence = [];
+
+    // Mouse-path tracking for the "X" button trap
+    let trackingMousePath = false;
+    let mousePoints = [];
+
+    // =========================================================================
+    // UTILITY FUNCTIONS
+    // =========================================================================
+    function showToast(msg) {
+      const toast = document.getElementById('browser-toast');
+      toast.textContent = msg;
+      toast.classList.remove('opacity-0');
+      toast.classList.add('opacity-100');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.remove('opacity-100');
+        toast.classList.add('opacity-0');
+      }, 2400);
+    }
+
+    function refreshCurrentPage() {
+      showToast('Reloading verification...');
+      if (currentStage >= 2 && currentStage <= 6) {
+        regenerateCurrentStage();
+      }
+    }
+
+    function updateClock() {
+      const now = new Date();
+      let hrs = now.getHours();
+      const mins = String(now.getMinutes()).padStart(2, '0');
+      const ampm = hrs >= 12 ? 'PM' : 'AM';
+      hrs = hrs % 12 || 12;
+      const clockEl = document.getElementById('nindows-clock');
+      if (clockEl) clockEl.textContent = `${hrs}:${mins} ${ampm}`;
+    }
+    setInterval(updateClock, 5000);
+    updateClock();
+
+    // =========================================================================
+    // STAGE 1: CHECKBOX LOGIC
+    // =========================================================================
+    function handleCheckboxClick() {
+      if (currentStage !== 1) return;
+      const btn = document.getElementById('robot-checkbox-btn');
+      const spinner = document.getElementById('checkbox-spinner');
+      const alertBox = document.getElementById('checkbox-alert');
+
+      btn.disabled = true;
+      spinner.classList.remove('hidden');
+
+      setTimeout(() => {
+        spinner.classList.add('hidden');
+        alertBox.classList.remove('hidden');
+        currentStage = 2;
+        document.getElementById('challenge-modal').classList.remove('hidden');
+        loadStage(2);
+      }, 900);
+    }
+
+    // =========================================================================
+    // CAPTCHA STAGE CONTROLLER
+    // =========================================================================
+    function loadStage(stage) {
+      currentStage = stage;
+      const modal = document.getElementById('challenge-modal');
+      const errBox = document.getElementById('challenge-error');
+      const subtitle = document.getElementById('challenge-subtitle');
+      const title = document.getElementById('challenge-title');
+      const hint = document.getElementById('challenge-hint');
+      const body = document.getElementById('challenge-body');
+
+      errBox.classList.add('hidden');
+      document.getElementById('fail-counter-badge').textContent = `Fails: ${totalFails}`;
+      subtitle.textContent = `Verification Step ${stage - 1} of 5`;
+      body.innerHTML = '';
+
+      if (stage === 2) {
+        setupGridStage(title, hint, body);
+      } else if (stage === 3) {
+        setupDistortedTextStage(title, hint, body);
+      } else if (stage === 4) {
+        setupJigsawSliderStage(title, hint, body);
+      } else if (stage === 5) {
+        setupRotationStage(title, hint, body);
+      } else if (stage === 6) {
+        setupSequenceClickStage(title, hint, body);
+      }
+    }
+
+    function failCurrentStage(customMsg) {
+      totalFails++;
+      document.getElementById('fail-counter-badge').textContent = `Fails: ${totalFails}`;
+      const modal = document.getElementById('challenge-modal');
+      const errBox = document.getElementById('challenge-error');
+
+      errBox.textContent = customMsg || 'Verification failed. Try again.';
+      errBox.classList.remove('hidden');
+
+      modal.classList.remove('animate-shake');
+      void modal.offsetWidth; // trigger reflow
+      modal.classList.add('animate-shake');
+
+      // Regenerate the SAME stage with new randomized elements after brief flash
+      setTimeout(() => {
+        loadStage(currentStage);
+      }, 650);
+    }
+
+    function regenerateCurrentStage() {
+      loadStage(currentStage);
+    }
+
+    function verifyCurrentStage() {
+      if (currentStage === 2) {
+        // Check 3x3 grid selections
+        const allCorrect = gridCells.every(cell => cell.hasTarget === cell.selected);
+        if (!allCorrect) {
+          failCurrentStage('Incorrect tiles selected. Please try again.');
+        } else {
+          loadStage(3);
+        }
+      } else if (currentStage === 3) {
+        const input = document.getElementById('distorted-input');
+        if (!input || input.value.trim().toUpperCase() !== distortedCode.toUpperCase()) {
+          failCurrentStage('Characters did not match. New code generated.');
+        } else {
+          loadStage(4);
+        }
+      } else if (currentStage === 4) {
+        // Check slider tolerance (+/- 7px)
+        if (Math.abs(sliderCurrentX - sliderTargetX) > 7) {
+          failCurrentStage('Puzzle piece misaligned. Try again.');
+        } else {
+          loadStage(5);
+        }
+      } else if (currentStage === 5) {
+        // Upright means 0 degrees mod 360
+        const normalized = ((rotationCurrentDeg % 360) + 360) % 360;
+        if (normalized !== 0) {
+          failCurrentStage('Object is still tilted! Try again.');
+        } else {
+          loadStage(6);
+        }
+      } else if (currentStage === 6) {
+        if (clickedSequence.length !== 4) {
+          failCurrentStage('Click all 4 numbers in ascending order (1 → 4) first!');
+        } else {
+          completeAllCaptchas();
+        }
+      }
+    }
+
+    // =========================================================================
+    // STAGE 2: 3x3 IMAGE GRID (Traffic Lights, Fire Hydrants, Crosswalks, Buses)
+    // =========================================================================
+    function setupGridStage(title, hint, body) {
+      const targets = [
+        { key: 'traffic_light', label: 'traffic lights' },
+        { key: 'hydrant', label: 'fire hydrants' },
+        { key: 'crosswalk', label: 'crosswalks' },
+        { key: 'bus', label: 'buses' }
+      ];
+      const chosen = targets[Math.floor(Math.random() * targets.length)];
+      gridTarget = chosen.key;
+
+      title.textContent = `Select all squares with ${chosen.label}`;
+      hint.textContent = 'Click verify once you have selected all matching squares.';
+
+      // Ensure 3 or 4 tiles have the target
+      const targetCount = 3 + Math.floor(Math.random() * 2);
+      const indices = [0, 1, 2, 3, 4, 5, 6, 7, 8].sort(() => Math.random() - 0.5);
+      const targetSet = new Set(indices.slice(0, targetCount));
+
+      const distractors = targets.map(t => t.key).filter(k => k !== gridTarget);
+
+      gridCells = [];
+      const gridContainer = document.createElement('div');
+      gridContainer.className = 'grid grid-cols-3 gap-1.5 bg-slate-200 p-1.5 rounded';
+
+      for (let i = 0; i < 9; i++) {
+        const hasTarget = targetSet.has(i);
+        const itemType = hasTarget ? gridTarget : distractors[Math.floor(Math.random() * distractors.length)];
+        gridCells.push({ hasTarget, selected: false });
+
+        const cellWrapper = document.createElement('div');
+        cellWrapper.className = 'relative w-24 h-24 bg-sky-100 cursor-pointer overflow-hidden rounded-sm border-2 border-transparent transition-all';
+
+        const canvas = document.createElement('canvas');
+        canvas.width = 96;
+        canvas.height = 96;
+        drawGridScene(canvas.getContext('2d'), itemType, i);
+        cellWrapper.appendChild(canvas);
+
+        // Selection checkmark overlay
+        const badge = document.createElement('div');
+        badge.className = 'hidden absolute top-1 left-1 w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs font-bold shadow';
+        badge.innerHTML = '✓';
+        cellWrapper.appendChild(badge);
+
+        cellWrapper.onclick = () => {
+          gridCells[i].selected = !gridCells[i].selected;
+          if (gridCells[i].selected) {
+            cellWrapper.classList.add('border-blue-600', 'scale-[0.94]');
+            badge.classList.remove('hidden');
+          } else {
+            cellWrapper.classList.remove('border-blue-600', 'scale-[0.94]');
+            badge.classList.add('hidden');
+          }
+        };
+
+        gridContainer.appendChild(cellWrapper);
+      }
+
+      body.appendChild(gridContainer);
+    }
+
+    function drawGridScene(ctx, type, seed) {
+      // Sky background
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, 96);
+      skyGrad.addColorStop(0, seed % 2 === 0 ? '#bae6fd' : '#dbeafe');
+      skyGrad.addColorStop(1, '#f0f9ff');
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, 96, 96);
+
+      // Ground / Road
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(0, 68, 96, 28);
+
+      // Subtle cloud
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      ctx.beginPath();
+      ctx.arc(20 + (seed * 7) % 40, 20, 10, 0, Math.PI * 2);
+      ctx.arc(32 + (seed * 7) % 40, 20, 12, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (type === 'traffic_light') {
+        // Pole
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(45, 50, 6, 42);
+        // Box
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.roundRect(36, 12, 24, 46, 4);
+        ctx.fill();
+        // Lights (Red, Yellow, Green)
+        const colors = ['#ef4444', '#f59e0b', '#22c55e'];
+        colors.forEach((c, idx) => {
+          ctx.fillStyle = c;
+          ctx.beginPath();
+          ctx.arc(48, 21 + idx * 14, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      } else if (type === 'hydrant') {
+        // Sidewalk
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(0, 66, 96, 12);
+        // Hydrant body
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(38, 42, 20, 32);
+        // Side nozzles
+        ctx.fillRect(32, 48, 32, 7);
+        // Dome top
+        ctx.beginPath();
+        ctx.arc(48, 42, 10, Math.PI, 0);
+        ctx.fill();
+        // Top nut
+        ctx.fillStyle = '#991b1b';
+        ctx.fillRect(45, 28, 6, 5);
+        ctx.fillRect(35, 72, 26, 4);
+      } else if (type === 'crosswalk') {
+        // Asphalt road
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(0, 48, 96, 48);
+        // White zebra stripes
+        ctx.fillStyle = '#f8fafc';
+        for (let s = 0; s < 4; s++) {
+          ctx.beginPath();
+          ctx.moveTo(10 + s * 22, 54);
+          ctx.lineTo(22 + s * 22, 54);
+          ctx.lineTo(18 + s * 22, 90);
+          ctx.lineTo(4 + s * 22, 90);
+          ctx.closePath();
+          ctx.fill();
+        }
+      } else if (type === 'bus') {
+        // Yellow/Blue City Bus
+        ctx.fillStyle = '#eab308';
+        ctx.beginPath();
+        ctx.roundRect(14, 34, 68, 36, 5);
+        ctx.fill();
+        // Windows
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(20, 40, 14, 12);
+        ctx.fillRect(38, 40, 14, 12);
+        ctx.fillRect(56, 40, 18, 12);
+        // Wheels
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(28, 70, 7, 0, Math.PI * 2);
+        ctx.arc(68, 70, 7, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // =========================================================================
+    // STAGE 3: DISTORTED TEXT ("821S12" -> "9190S0" on failure)
+    // =========================================================================
+    function setupDistortedTextStage(title, hint, body) {
+      title.textContent = 'Type the characters you see below';
+      hint.textContent = 'Case-insensitive, assuming you can actually read it.';
+
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      distortedCode = '';
+      for (let i = 0; i < 6; i++) {
+        distortedCode += chars[Math.floor(Math.random() * chars.length)];
+      }
+
+      const canvas = document.createElement('canvas');
+      canvas.width = 290;
+      canvas.height = 84;
+      canvas.className = 'border border-slate-300 rounded bg-white shadow-inner';
+      const ctx = canvas.getContext('2d');
+
+      // Noisy background gradient
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(0, 0, 290, 84);
+
+      // Random background clutter lines
+      for (let i = 0; i < 9; i++) {
+        ctx.strokeStyle = `rgba(${100 + Math.random()*120}, ${100 + Math.random()*120}, ${120 + Math.random()*120}, 0.55)`;
+        ctx.lineWidth = 1.5 + Math.random() * 1.5;
+        ctx.beginPath();
+        ctx.moveTo(Math.random() * 290, Math.random() * 84);
+        ctx.bezierCurveTo(
+          Math.random() * 290, Math.random() * 84,
+          Math.random() * 290, Math.random() * 84,
+          Math.random() * 290, Math.random() * 84
+        );
+        ctx.stroke();
+      }
+
+      // Draw warped characters
+      const palette = ['#1e293b', '#1d4ed8', '#b91c1c', '#0f766e', '#4338ca'];
+      for (let i = 0; i < distortedCode.length; i++) {
+        ctx.save();
+        const x = 32 + i * 42;
+        const y = 48 + (Math.random() * 16 - 8);
+        const angle = (Math.random() * 0.7) - 0.35;
+        ctx.translate(x, y);
+        ctx.rotate(angle);
+        ctx.transform(1, (Math.random() * 0.3 - 0.15), (Math.random() * 0.3 - 0.15), 1, 0, 0);
+        ctx.font = `bold ${28 + Math.floor(Math.random() * 6)}px monospace`;
+        ctx.fillStyle = palette[i % palette.length];
+        ctx.fillText(distortedCode[i], -10, 8);
+        ctx.restore();
+      }
+
+      // Foreground noise dots
+      for (let i = 0; i < 85; i++) {
+        ctx.fillStyle = 'rgba(71, 85, 105, 0.45)';
+        ctx.fillRect(Math.random() * 290, Math.random() * 84, 2, 2);
+      }
+
+      const input = document.createElement('input');
+      input.id = 'distorted-input';
+      input.type = 'text';
+      input.maxLength = 6;
+      input.placeholder = 'Enter 6 characters...';
+      input.autocomplete = 'off';
+      input.className = 'mt-3 w-full max-w-[290px] border border-slate-300 rounded px-3 py-2 text-center font-mono text-base tracking-widest uppercase focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white';
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') verifyCurrentStage();
+      });
+
+      body.appendChild(canvas);
+      body.appendChild(input);
+      setTimeout(() => input.focus(), 50);
+    }
+
+    // =========================================================================
+    // STAGE 4: JIGSAW PUZZLE SLIDER
+    // =========================================================================
+    function setupJigsawSliderStage(title, hint, body) {
+      title.textContent = 'Slide to complete the puzzle';
+      hint.textContent = 'Drag the slider below until the piece fits cleanly.';
+
+      sliderTargetX = 120 + Math.floor(Math.random() * 120); // 120..240
+      sliderTargetY = 25 + Math.floor(Math.random() * 55);   // 25..80
+      sliderCurrentX = 12;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = 290;
+      canvas.height = 135;
+      canvas.className = 'rounded border border-slate-300 shadow-inner';
+      const ctx = canvas.getContext('2d');
+
+      function renderPuzzle() {
+        // Scenic sunset mountain background
+        const grad = ctx.createLinearGradient(0, 0, 0, 135);
+        grad.addColorStop(0, '#1e3a8a');
+        grad.addColorStop(0.55, '#f97316');
+        grad.addColorStop(1, '#fde047');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 290, 135);
+
+        // Sun
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(210, 45, 20, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Mountains
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.moveTo(0, 135);
+        ctx.lineTo(75, 55);
+        ctx.lineTo(155, 135);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.moveTo(105, 135);
+        ctx.lineTo(195, 48);
+        ctx.lineTo(290, 135);
+        ctx.closePath();
+        ctx.fill();
+
+        const pieceSize = 38;
+
+        // Target Cutout Hole
+        ctx.save();
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.58)';
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(sliderTargetX, sliderTargetY, pieceSize, pieceSize, 6);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        // Movable Puzzle Piece
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(sliderCurrentX, sliderTargetY, pieceSize, pieceSize, 6);
+        ctx.clip();
+
+        // Redraw matching scenery inside the piece shifted to current X
+        const offsetX = sliderCurrentX - sliderTargetX;
+        ctx.fillStyle = grad;
+        ctx.fillRect(offsetX, 0, 290, 135);
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(210 + offsetX, 45, 20, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.moveTo(offsetX, 135);
+        ctx.lineTo(75 + offsetX, 55);
+        ctx.lineTo(155 + offsetX, 135);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.moveTo(105 + offsetX, 135);
+        ctx.lineTo(195 + offsetX, 48);
+        ctx.lineTo(290 + offsetX, 135);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+
+        // Piece bright border
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(sliderCurrentX, sliderTargetY, pieceSize, pieceSize, 6);
+        ctx.stroke();
+      }
+
+      renderPuzzle();
+
+      // Slider Control Track
+      const sliderWrap = document.createElement('div');
+      sliderWrap.className = 'mt-3 w-[290px] bg-slate-200 rounded-full p-1 flex items-center';
+
+      const rangeInput = document.createElement('input');
+      rangeInput.type = 'range';
+      rangeInput.min = '8';
+      rangeInput.max = '244';
+      rangeInput.value = '12';
+      rangeInput.className = 'w-full accent-blue-600 cursor-pointer';
+      rangeInput.oninput = (e) => {
+        sliderCurrentX = parseInt(e.target.value, 10);
+        renderPuzzle();
+      };
+
+      sliderWrap.appendChild(rangeInput);
+      body.appendChild(canvas);
+      body.appendChild(sliderWrap);
+    }
+
+    // =========================================================================
+    // STAGE 5: ROTATION ALIGNMENT
+    // =========================================================================
+    function setupRotationStage(title, hint, body) {
+      title.textContent = 'Rotate the object until it is upright';
+      hint.textContent = 'Use the arrow buttons below to fix the orientation.';
+
+      const icons = ['duck', 'rocket', 'trophy'];
+      rotationIconType = icons[Math.floor(Math.random() * icons.length)];
+      // Random non-zero multiple of 45 degrees
+      const steps = [45, 90, 135, 180, 225, 270, 315];
+      rotationCurrentDeg = steps[Math.floor(Math.random() * steps.length)];
+
+      const canvas = document.createElement('canvas');
+      canvas.width = 160;
+      canvas.height = 160;
+      canvas.className = 'rounded-full bg-white border-2 border-slate-200 shadow-inner';
+      const ctx = canvas.getContext('2d');
+
+      function drawRotatedObject() {
+        ctx.clearRect(0, 0, 160, 160);
+        ctx.save();
+        ctx.translate(80, 80);
+        ctx.rotate((rotationCurrentDeg * Math.PI) / 180);
+
+        if (rotationIconType === 'duck') {
+          // Cute rubber duck facing right, upright
+          ctx.fillStyle = '#facc15';
+          ctx.beginPath();
+          ctx.ellipse(0, 12, 32, 22, 0, 0, Math.PI * 2);
+          ctx.fill();
+          // Head
+          ctx.beginPath();
+          ctx.arc(16, -14, 16, 0, Math.PI * 2);
+          ctx.fill();
+          // Beak
+          ctx.fillStyle = '#f97316';
+          ctx.beginPath();
+          ctx.moveTo(30, -16);
+          ctx.lineTo(44, -12);
+          ctx.lineTo(30, -8);
+          ctx.closePath();
+          ctx.fill();
+          // Eye
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.arc(20, -17, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (rotationIconType === 'rocket') {
+          // Upright Rocket
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath();
+          ctx.moveTo(0, -44);
+          ctx.lineTo(18, -16);
+          ctx.lineTo(-18, -16);
+          ctx.closePath();
+          ctx.fill();
+          // Fuselage
+          ctx.fillStyle = '#e2e8f0';
+          ctx.fillRect(-14, -16, 28, 42);
+          // Fins
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath();
+          ctx.moveTo(-14, 10);
+          ctx.lineTo(-26, 28);
+          ctx.lineTo(-14, 26);
+          ctx.closePath();
+          ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(14, 10);
+          ctx.lineTo(26, 28);
+          ctx.lineTo(14, 26);
+          ctx.closePath();
+          ctx.fill();
+          // Window
+          ctx.fillStyle = '#38bdf8';
+          ctx.beginPath();
+          ctx.arc(0, 0, 7, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // Upright Golden Trophy
+          ctx.fillStyle = '#eab308';
+          ctx.beginPath();
+          ctx.moveTo(-22, -30);
+          ctx.lineTo(22, -30);
+          ctx.lineTo(14, 6);
+          ctx.lineTo(-14, 6);
+          ctx.closePath();
+          ctx.fill();
+          // Stem & Base
+          ctx.fillRect(-5, 6, 10, 18);
+          ctx.fillStyle = '#78350f';
+          ctx.fillRect(-18, 24, 36, 10);
+        }
+
+        ctx.restore();
+      }
+
+      drawRotatedObject();
+
+      const btnRow = document.createElement('div');
+      btnRow.className = 'flex items-center space-x-6 mt-3';
+
+      const leftBtn = document.createElement('button');
+      leftBtn.className = 'bg-white hover:bg-slate-100 border border-slate-300 rounded-full p-2.5 shadow-sm text-slate-700 font-bold transition';
+      leftBtn.innerHTML = '↺ -45°';
+      leftBtn.onclick = () => {
+        rotationCurrentDeg -= 45;
+        drawRotatedObject();
+      };
+
+      const rightBtn = document.createElement('button');
+      rightBtn.className = 'bg-white hover:bg-slate-100 border border-slate-300 rounded-full p-2.5 shadow-sm text-slate-700 font-bold transition';
+      rightBtn.innerHTML = '↻ +45°';
+      rightBtn.onclick = () => {
+        rotationCurrentDeg += 45;
+        drawRotatedObject();
+      };
+
+      btnRow.appendChild(leftBtn);
+      btnRow.appendChild(rightBtn);
+
+      body.appendChild(canvas);
+      body.appendChild(btnRow);
+    }
+
+    // =========================================================================
+    // STAGE 6: ASCENDING ORDER VISUAL CAPTCHA (1 -> 2 -> 3 -> 4)
+    // =========================================================================
+    function setupSequenceClickStage(title, hint, body) {
+      title.textContent = 'Click the numbers in ascending order';
+      hint.textContent = 'Tap 1, 2, 3, then 4 in order, then click Verify.';
+
+      clickedSequence = [];
+      sequenceNumbers = [1, 2, 3, 4];
+
+      // Create a noisy CAPTCHA box with scattered clickable number badges
+      const arena = document.createElement('div');
+      arena.className = 'relative w-[290px] h-[165px] bg-gradient-to-br from-slate-100 via-blue-50 to-indigo-100 border border-slate-300 rounded-lg overflow-hidden shadow-inner';
+
+      // Decorative distracting background circles/lines so it looks like a real CAPTCHA
+      for (let i = 0; i < 6; i++) {
+        const deco = document.createElement('div');
+        const size = 24 + Math.floor(Math.random() * 34);
+        deco.className = 'absolute rounded-full border border-slate-300/60 pointer-events-none';
+        deco.style.width = `${size}px`;
+        deco.style.height = `${size}px`;
+        deco.style.left = `${Math.floor(Math.random() * 240)}px`;
+        deco.style.top = `${Math.floor(Math.random() * 120)}px`;
+        arena.appendChild(deco);
+      }
+
+      // 4 distinct non-overlapping zones so buttons never stack on top of each other
+      const zones = [
+        { xMin: 20,  xMax: 95,  yMin: 18, yMax: 55 },
+        { xMin: 165, xMax: 235, yMin: 18, yMax: 55 },
+        { xMin: 20,  xMax: 95,  yMin: 92, yMax: 122 },
+        { xMin: 165, xMax: 235, yMin: 92, yMax: 122 }
+      ].sort(() => Math.random() - 0.5);
+
+      const statusText = document.createElement('div');
+      statusText.className = 'mt-2 text-xs font-medium text-slate-600';
+      statusText.textContent = 'Selected: None';
+
+      sequenceNumbers.forEach((num, idx) => {
+        const zone = zones[idx];
+        const x = zone.xMin + Math.floor(Math.random() * (zone.xMax - zone.xMin));
+        const y = zone.yMin + Math.floor(Math.random() * (zone.yMax - zone.yMin));
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = String(num);
+        btn.style.left = `${x}px`;
+        btn.style.top = `${y}px`;
+        btn.className = 'absolute w-10 h-10 rounded-full bg-white hover:bg-blue-50 border-2 border-slate-400 text-slate-800 font-bold text-base shadow-md flex items-center justify-center transition transform hover:scale-105';
+
+        btn.onclick = () => {
+          const expectedNext = clickedSequence.length + 1;
+          if (num !== expectedNext) {
+            failCurrentStage(`Wrong order! You clicked ${num} instead of ${expectedNext}.`);
+            return;
+          }
+          clickedSequence.push(num);
+          btn.disabled = true;
+          btn.className = 'absolute w-10 h-10 rounded-full bg-blue-600 border-2 border-blue-700 text-white font-bold text-base shadow flex items-center justify-center scale-95';
+          statusText.textContent = `Selected: ${clickedSequence.join(' → ')}`;
+        };
+
+        arena.appendChild(btn);
+      });
+
+      body.appendChild(arena);
+      body.appendChild(statusText);
+    }
+
+    // =========================================================================
+    // ENDING PART 1: GOOGAL LOADS & CONGRATULATIONS MOUSE-PATH TRAP MODAL
+    // =========================================================================
+    function completeAllCaptchas() {
+      document.getElementById('captcha-view').classList.add('hidden');
+      document.getElementById('googal-home-view').classList.remove('hidden');
+      document.getElementById('tab-title').textContent = 'Googal - YuSoft Browser';
+
+      // Calculate Humanity Ranking
+      const elapsedSec = Math.max(1, Math.round((Date.now() - startTime) / 1000));
+      let rankLabel = 'Rank S: Certified Flesh & Bone';
+      let rankColor = 'text-emerald-600';
+
+      if (totalFails === 0 && elapsedSec < 45) {
+        rankLabel = 'Rank S: Certified Flesh & Bone';
+        rankColor = 'text-emerald-600';
+      } else if (totalFails <= 2) {
+        rankLabel = 'Rank A: Mostly Human';
+        rankColor = 'text-blue-600';
+      } else if (totalFails <= 5) {
+        rankLabel = 'Rank B: Suspiciously Clumsy';
+        rankColor = 'text-amber-600';
+      } else {
+        rankLabel = 'Rank C: Honorary Toaster';
+        rankColor = 'text-red-600';
+      }
+
+      // Reset modal text & appearance
+      const titleEl = document.getElementById('congrats-title');
+      const rankEl = document.getElementById('humanity-rank-text');
+      const statsEl = document.getElementById('humanity-stats-text');
+      const badgeEl = document.getElementById('congrats-badge');
+      const subnoteEl = document.getElementById('congrats-subnote');
+
+      titleEl.textContent = 'Congratulations! You Proved You Are Not an Robot.';
+      titleEl.className = 'text-xl sm:text-2xl font-bold text-slate-900';
+
+      rankEl.textContent = rankLabel;
+      rankEl.className = `text-base sm:text-lg font-bold mt-0.5 ${rankColor}`;
+      statsEl.textContent = `Time: ${elapsedSec}s • Failed Attempts: ${totalFails}`;
+
+      badgeEl.className = 'w-14 h-14 rounded-full bg-emerald-100 text-emerald-600 mx-auto flex items-center justify-center mb-4';
+      badgeEl.innerHTML = `<svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>`;
+      subnoteEl.classList.remove('hidden');
+
+      // Show modal (NO auto-close timer!) and start tracking mouse path
+      document.getElementById('congrats-overlay').classList.remove('hidden');
+      mousePoints = [];
+      trackingMousePath = true;
+    }
+
+    // Track mouse coordinates globally while the Congratulations modal is open
+    window.addEventListener('mousemove', (e) => {
+      if (!trackingMousePath) return;
+      mousePoints.push({ x: e.clientX, y: e.clientY });
+    });
+
+    function evaluateMouseStraightness(points) {
+      // If fewer than 4 points (e.g., instant jump or keyboard click), treat as robotic straight line
+      if (!points || points.length < 4) return true;
+
+      const start = points[0];
+      const end = points[points.length - 1];
+      const dx = end.x - start.x;
+      const dy = end.y - start.y;
+      const straightDist = Math.hypot(dx, dy);
+
+      if (straightDist < 15) return true;
+
+      let actualPathDist = 0;
+      let maxPerpendicularDev = 0;
+
+      for (let i = 1; i < points.length; i++) {
+        actualPathDist += Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
+
+        // Perpendicular distance from point to line (start -> end)
+        const num = Math.abs(dy * points[i].x - dx * points[i].y + end.x * start.y - end.y * start.x);
+        const perp = num / straightDist;
+        if (perp > maxPerpendicularDev) {
+          maxPerpendicularDev = perp;
+        }
+      }
+
+      const ratio = actualPathDist / straightDist;
+      // Straight robotic line has ratio very close to 1.00 and tiny perpendicular wobble (< 6px)
+      return ratio < 1.025 && maxPerpendicularDev < 6.5;
+    }
+
+    function handleCongratsCloseClick() {
+      if (!trackingMousePath) return;
+      trackingMousePath = false;
+
+      const isRoboticLine = evaluateMouseStraightness(mousePoints);
+
+      if (isRoboticLine) {
+        // TRAP TRIGGERED! Straight line to X proves you are a robot!
+        const titleEl = document.getElementById('congrats-title');
+        const badgeEl = document.getElementById('congrats-badge');
+        const subnoteEl = document.getElementById('congrats-subnote');
+
+        titleEl.textContent = 'You Proved You Are An Robot. Please Try Again.';
+        titleEl.className = 'text-xl sm:text-2xl font-bold text-red-600';
+
+        badgeEl.className = 'w-14 h-14 rounded-full bg-red-100 text-red-600 mx-auto flex items-center justify-center mb-4 animate-shake';
+        badgeEl.innerHTML = `<svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>`;
+        subnoteEl.classList.add('hidden');
+
+        // Send all the way back to Stage 1 after 1.6s!
+        setTimeout(() => {
+          document.getElementById('congrats-overlay').classList.add('hidden');
+          document.getElementById('googal-home-view').classList.add('hidden');
+          document.getElementById('captcha-view').classList.remove('hidden');
+
+          // Reset to Stage 1 checkbox
+          currentStage = 1;
+          totalFails++;
+          document.getElementById('robot-checkbox-btn').disabled = false;
+          document.getElementById('checkbox-alert').classList.add('hidden');
+          document.getElementById('challenge-modal').classList.add('hidden');
+          document.getElementById('tab-title').textContent = 'googal.com - YuSoft Browser';
+        }, 1600);
+      } else {
+        // Human curved/wiggly path! Keep "Congratulations! You Proved You Are Not an Robot." intact and close cleanly.
+        document.getElementById('congrats-overlay').classList.add('hidden');
+        const searchInput = document.getElementById('googal-search-input');
+        searchInput.focus();
+      }
+    }
+
+    // =========================================================================
+    // ENDING PART 2: SEARCHING ON GOOGAL
+    // =========================================================================
+    const targetPhrase = 'How do i go to Googal?';
+
+    // Assistive typing so the user easily types or submits "How do i go to Googal?"
+    document.getElementById('googal-search-input').addEventListener('input', (e) => {
+      const val = e.target.value;
+      if (val.length > 0 && val.length <= targetPhrase.length) {
+        e.target.value = targetPhrase.slice(0, val.length);
+      }
+    });
+
+    document.getElementById('googal-search-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        executeGoogalSearch();
+      }
+    });
+
+    function autofillGoogalQuery() {
+      document.getElementById('googal-search-input').value = targetPhrase;
+    }
+
+    function executeGoogalSearch() {
+      const input = document.getElementById('googal-search-input');
+      if (!input.value.trim()) {
+        input.value = targetPhrase;
+      }
+
+      document.getElementById('googal-results-input').value = input.value;
+      document.getElementById('googal-home-view').classList.add('hidden');
+      document.getElementById('googal-results-view').classList.remove('hidden');
+      document.getElementById('omnibox-url').textContent = 'https://www.googal.com/search?q=How+do+i+go+to+Googal';
+      document.getElementById('tab-title').textContent = `${input.value} - Googal Search`;
+
+      // After 1.5 seconds on the results page, show user thought bubble & slide up Nindows taskbar
+      setTimeout(() => {
+        document.getElementById('thought-bubble').classList.remove('hidden');
+        document.getElementById('nindows-taskbar').classList.remove('translate-y-full');
+      }, 1500);
+    }
+
+    // =========================================================================
+    // ENDING PART 3: NINDOWS TASKBAR SHUT DOWN & 3-SECOND BLACK SCREEN
+    // =========================================================================
+    function toggleNindowsMenu() {
+      const menu = document.getElementById('nindows-start-menu');
+      menu.classList.toggle('hidden');
+    }
+
+    function triggerShutDown() {
+      document.getElementById('nindows-start-menu').classList.add('hidden');
+      const shutdownScreen = document.getElementById('shutdown-screen');
+      const retryBtn = document.getElementById('retry-btn');
+
+      // Pure black screen (#000000)
+      shutdownScreen.classList.remove('hidden');
+      retryBtn.classList.remove('opacity-100', 'pointer-events-auto');
+      retryBtn.classList.add('opacity-0', 'pointer-events-none');
+
+      // Fade in "Retry?" button after exactly 3 seconds
+      setTimeout(() => {
+        retryBtn.classList.remove('opacity-0', 'pointer-events-none');
+        retryBtn.classList.add('opacity-100', 'pointer-events-auto');
+      }, 3000);
+    }
+
+    function resetEntireGame() {
+      // Reset all views & state back to Stage 1
+      currentStage = 1;
+      totalFails = 0;
+      startTime = Date.now();
+      trackingMousePath = false;
+      mousePoints = [];
+
+      document.getElementById('shutdown-screen').classList.add('hidden');
+      document.getElementById('nindows-start-menu').classList.add('hidden');
+      document.getElementById('nindows-taskbar').classList.add('translate-y-full');
+      document.getElementById('thought-bubble').classList.add('hidden');
+      document.getElementById('congrats-overlay').classList.add('hidden');
+
+      document.getElementById('googal-results-view').classList.add('hidden');
+      document.getElementById('googal-home-view').classList.add('hidden');
+      document.getElementById('googal-search-input').value = '';
+
+      document.getElementById('captcha-view').classList.remove('hidden');
+      document.getElementById('robot-checkbox-btn').disabled = false;
+      document.getElementById('checkbox-alert').classList.add('hidden');
+      document.getElementById('challenge-modal').classList.add('hidden');
+
+      document.getElementById('omnibox-url').textContent = 'https://www.googal.com';
+      document.getElementById('tab-title').textContent = 'googal.com - YuSoft Browser';
+    }
+  </script>
+</body>
+</html>
